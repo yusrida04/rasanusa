@@ -1,36 +1,41 @@
-export default function ArticleSection({ articles, onSelectArticle }) {
+export default function ArticleSection({ articles = [], onSelectArticle }) {
+  if (!articles.length) return null;
+
   const featured = articles.find((a) => a.featured) || articles[0];
   const sideArticles = articles.filter((a) => a.id !== featured.id).slice(0, 2);
 
   return (
-    <section id="artikel" className="mx-auto max-w-6xl px-6 py-16">
+    <section
+      id="artikel"
+      className="mx-auto w-full px-6 py-16 md:px-10 lg:px-[73px]"
+    >
       <div className="mb-8 flex items-center justify-between">
         <h2 className="font-serif text-4xl font-bold text-nusa-ink md:text-5xl">
           Artikel
         </h2>
         <a
           href="#artikel"
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-nusa-gold text-xl font-bold text-nusa-green-dark transition hover:scale-105"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-nusa-gold text-xl font-bold text-nusa-green-dark shadow-md transition hover:scale-105 hover:shadow-lg"
           aria-label="Lihat semua artikel"
         >
           →
         </a>
       </div>
 
-      {/* Grid asimetris: 1 kartu besar beraksen kuning di kiri, 2 kartu di kanan */}
+      {/* Grid asimetris: 1 kartu kuning penuh di kiri, 2 kartu di kanan */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <article
-          onClick={() => onSelectArticle(featured)}
-          className="group cursor-pointer overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm transition hover:-translate-y-0.5 lg:col-span-7"
+          onClick={() => onSelectArticle?.(featured)}
+          className="group cursor-pointer overflow-hidden rounded-xl border border-nusa-gold/60 bg-nusa-gold shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl lg:col-span-7"
         >
-          <div className="aspect-[16/10] overflow-hidden bg-neutral-100">
+          <div className="aspect-[16/10] overflow-hidden bg-nusa-green-dark/20">
             <img
               src={featured.image}
               alt={featured.title}
               className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
             />
           </div>
-          <div className="bg-nusa-gold p-6 text-nusa-green-dark">
+          <div className="p-6 text-nusa-green-dark">
             <div className="mb-2 flex items-center gap-3 font-mono text-xs uppercase tracking-wider">
               <span>{featured.tag}</span>
               <span>•</span>
@@ -49,8 +54,8 @@ export default function ArticleSection({ articles, onSelectArticle }) {
           {sideArticles.map((item) => (
             <article
               key={item.id}
-              onClick={() => onSelectArticle(item)}
-              className="group relative flex min-h-[220px] flex-1 cursor-pointer overflow-hidden rounded-xl bg-neutral-900 shadow-sm"
+              onClick={() => onSelectArticle?.(item)}
+              className="group relative flex min-h-[220px] flex-1 cursor-pointer overflow-hidden rounded-xl bg-neutral-900 shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
             >
               <img
                 src={item.image}

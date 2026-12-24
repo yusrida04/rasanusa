@@ -1,9 +1,24 @@
 import { useMemo, useState } from "react";
 import Navbar from "./components/Navbar";
 import HeroWave from "./components/HeroWave";
+import CategorySection from "./components/CategorySection";
+import AboutSection from "./components/AboutSection";
 import ArticleSection from "./components/ArticleSection";
 import AiRecipeModal from "./components/AiRecipeModal";
-import { ARTICLES, CATEGORIES, NEW_RECIPES, POPULAR_RECIPES } from "./data/recipes";
+import {
+  ARTICLES,
+  CATEGORIES,
+  NEW_RECIPES,
+  POPULAR_RECIPES,
+} from "./data/recipes";
+
+const CONTAINER_X = "mx-auto w-full px-6 md:px-10 lg:px-[73px]";
+
+function normalizeCategory(value) {
+  const v = (value || "").trim().toLowerCase();
+  if (v === "sambal & bumbu" || v === "sambar & bumbu") return "sambar-bumbu";
+  return v;
+}
 
 export default function App() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -15,21 +30,50 @@ export default function App() {
 
   const filteredNewRecipes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return NEW_RECIPES;
-    return NEW_RECIPES.filter(
-      (r) =>
-        r.title.toLowerCase().includes(q) || r.desc.toLowerCase().includes(q)
-    );
-  }, [searchQuery]);
+    const activeKey = normalizeCategory(activeCategory);
+
+    return NEW_RECIPES.filter((r) => {
+      const matchQuery =
+        !q ||
+        r.title.toLowerCase().includes(q) ||
+        r.desc.toLowerCase().includes(q);
+
+      const matchCategory =
+        !activeKey ||
+        !r.category ||
+        normalizeCategory(r.category) === activeKey;
+
+      return matchQuery && matchCategory;
+    });
+  }, [searchQuery, activeCategory]);
 
   const handleGenerateRecipe = async (e) => {
     e.preventDefault();
     const cleaned = aiPrompt.trim() || "telur, bawang merah, cabai rawit, kecap";
     setAiOpen(true);
     setAiLoading(true);
+    setAiResult(null);
 
     try {
-      // Nanti ganti ke endpoint Laravel: `${import.meta.env.VITE_API_URL}/api/recipes/generate`
+      const apiUrl = import.meta.env.VITE_API_URL;
+      if (apiUrl) {
+        const res = await fetch(`${apiUrl}/api/recipes/generate`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({ ingredients: cleaned }),
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        setAiResult(data.recipe ?? data);
+        return;
+      }
+
+      // Fallback mock saat belum menyambungkan Laravel
       await new Promise((r) => setTimeout(r, 700));
       setAiResult({
         title: "Tumis Telur Balado Kemangi",
@@ -47,6 +91,18 @@ export default function App() {
           "Masukkan bahan utama beserta sedikit air, koreksi rasa, lalu sajikan hangat.",
         ],
       });
+    } catch (err) {
+      setAiResult({
+        title: "Gagal Meracik Resep",
+        region: "Sistem",
+        duration: "-",
+        servings: "-",
+        ingredients: [`Error: ${err.message || "Terjadi kendala koneksi"}`],
+        steps: [
+          "Pastikan server Laravel aktif dan CORS sudah diizinkan.",
+          "Coba ulangi beberapa saat lagi.",
+        ],
+      });
     } finally {
       setAiLoading(false);
     }
@@ -57,13 +113,15 @@ export default function App() {
       <Navbar
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        onOpenLogin={() => alert("Endpoint auth Laravel akan dihubungkan di tahap 2.")}
+        onOpenLogin={() =>
+          alert("Endpoint auth Laravel akan dihubungkan di tahap 2.")
+        }
       />
 
       {/* Hero */}
       <section
         id="beranda"
-        className="relative flex min-h-[540px] items-center justify-center bg-neutral-900 px-6 py-20 text-center text-white"
+        className="relative flex min-h-[max(640px,55vw)] items-center justify-center overflow-hidden bg-neutral-900 px-6 pb-[max(150px,18vw)] text-center text-white md:px-10 lg:px-[73px]"
       >
         <img
           src="https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=1800&q=80"
@@ -94,49 +152,67 @@ export default function App() {
             />
             <button
               type="submit"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-nusa-green text-nusa-gold transition hover:bg-nusa-green-dark cursor-pointer"
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-nusa-green text-nusa-gold transition hover:bg-nusa-green-dark"
               title="Generate dengan AI"
             >
               ✦
             </button>
           </form>
         </div>
+
+        {/* Gelombang harus berada di dalam hero */}
+        <HeroWave />
       </section>
 
-      <HeroWave />
-
       {/* Resep Populer */}
-      <section className="mx-auto max-w-6xl px-6 pb-16 pt-4">
-        <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-3">
-          {POPULAR_RECIPES.map((item) => (
-            <div
-              key={item.id}
-              className={`overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm ${
-                item.featured ? "md:-mt-8 md:scale-105" : ""
-              }`}
-            >
-              <img
-                src={item.image}
-                alt={item.title}
-                className={`w-full object-cover ${
-                  item.featured ? "h-72" : "h-48"
-                }`}
-              />
-              <div className="p-4 text-center">
-                <h3 className="font-serif text-2xl font-bold">{item.title}</h3>
-                <p className="mt-1 line-clamp-2 text-xs text-neutral-600">
-                  {item.desc}
-                </p>
+      <section className="bg-white pb-24 pt-[clamp(40px,7vw,140px)]">
+        <div
+          className={`${CONTAINER_X} grid grid-cols-1 items-center gap-6 md:grid-cols-[414fr_622fr_414fr] md:gap-[3.9%]`}
+        >
+          {POPULAR_RECIPES.map((item) => {
+            const big = item.featured;
+            return (
+              <div
+                key={item.id}
+                className="overflow-hidden rounded-[10px] bg-[#fdf9ef] text-center text-black shadow-[0_3px_8px_rgba(0,0,0,0.25)]"
+              >
+                <img
+                  src={item.image}
+                  alt={item.title}
+                  className={`block w-full rounded-[10px] object-cover ${
+                    big ? "aspect-[622/538]" : "aspect-[414/319]"
+                  }`}
+                />
+                <div className={big ? "px-5 pb-3 pt-4" : "p-3"}>
+                  <h3
+                    className={`font-serif font-bold leading-tight ${
+                      big
+                        ? "text-[clamp(28px,2.8vw,48px)]"
+                        : "text-[clamp(20px,1.75vw,30px)]"
+                    }`}
+                  >
+                    {item.title}
+                  </h3>
+                  <p
+                    className={`line-clamp-2 font-serif leading-snug ${
+                      big
+                        ? "text-[clamp(14px,1.35vw,23px)]"
+                        : "text-[clamp(12px,0.82vw,14px)]"
+                    }`}
+                  >
+                    {item.desc}
+                  </p>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
       {/* Resep Baru */}
       <section id="resep-baru" className="bg-nusa-green py-16 text-white">
-        <div className="mx-auto max-w-6xl px-6">
-          <div className="mb-10 flex items-center justify-center gap-4">
+        <div className={CONTAINER_X}>
+          <div className="mb-8 flex items-center justify-center gap-4">
             <span className="hidden h-0.5 w-28 rounded bg-nusa-gold sm:block" />
             <h2 className="font-serif text-4xl font-bold text-nusa-gold">
               Resep Baru
@@ -144,98 +220,73 @@ export default function App() {
             <span className="hidden h-0.5 w-28 rounded bg-nusa-gold sm:block" />
           </div>
 
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredNewRecipes.map((recipe) => (
-              <div
-                key={recipe.id}
-                className="overflow-hidden rounded-xl bg-white text-nusa-ink shadow-md"
+          {(activeCategory || searchQuery.trim()) && (
+            <div className="mb-6 flex flex-wrap items-center justify-center gap-3 text-xs">
+              {activeCategory && (
+                <span className="rounded-full bg-nusa-gold px-3 py-1 font-semibold text-nusa-green-dark">
+                  Kategori: {activeCategory}
+                </span>
+              )}
+              {searchQuery.trim() && (
+                <span className="rounded-full bg-white/15 px-3 py-1 text-white">
+                  Pencarian: &ldquo;{searchQuery.trim()}&rdquo;
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveCategory(null);
+                  setSearchQuery("");
+                }}
+                className="cursor-pointer rounded-full border border-white/40 px-3 py-1 text-white transition hover:bg-white/10"
               >
-                <img
-                  src={recipe.image}
-                  alt={recipe.title}
-                  className="h-52 w-full object-cover"
-                />
-                <div className="p-4 text-center">
-                  <h3 className="font-serif text-xl font-bold">{recipe.title}</h3>
-                  <p className="mt-1 line-clamp-2 text-xs text-neutral-600">
-                    {recipe.desc}
-                  </p>
+                Reset filter
+              </button>
+            </div>
+          )}
+
+          {filteredNewRecipes.length === 0 ? (
+            <p className="py-10 text-center text-sm text-white/85">
+              Tidak ada resep yang cocok dengan filter saat ini.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredNewRecipes.map((recipe) => (
+                <div
+                  key={recipe.id}
+                  className="overflow-hidden rounded-xl bg-white text-nusa-ink shadow-md"
+                >
+                  <img
+                    src={recipe.image}
+                    alt={recipe.title}
+                    className="h-52 w-full object-cover"
+                  />
+                  <div className="p-4 text-center">
+                    <h3 className="font-serif text-xl font-bold">
+                      {recipe.title}
+                    </h3>
+                    <p className="mt-1 line-clamp-2 text-xs text-neutral-600">
+                      {recipe.desc}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
       {/* Kategori Resep */}
-      <section className="bg-nusa-gold py-14">
-        <div className="mx-auto max-w-6xl px-6">
-          <h2 className="mb-8 text-center font-serif text-4xl font-bold text-nusa-green-dark">
-            Kategori Resep
-          </h2>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {CATEGORIES.map((cat) => {
-              const selected = activeCategory === cat.label;
-              return (
-                <button
-                  key={cat.label}
-                  type="button"
-                  onClick={() =>
-                    setActiveCategory(selected ? null : cat.label)
-                  }
-                  className={`group relative h-44 overflow-hidden rounded-xl text-center shadow transition cursor-pointer ${
-                    selected ? "ring-4 ring-nusa-green-dark" : ""
-                  }`}
-                >
-                  <img
-                    src={cat.image}
-                    alt={cat.label}
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-black/45" />
-                  <span className="relative z-10 flex h-full items-center justify-center px-3 font-serif text-2xl font-bold text-white">
-                    {cat.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+      <CategorySection
+        categories={CATEGORIES}
+        activeCategory={activeCategory}
+        onSelectCategory={setActiveCategory}
+      />
 
       {/* Tentang Kami */}
-      <section id="tentang" className="mx-auto max-w-6xl px-6 py-16">
-        <div className="grid grid-cols-1 items-center gap-10 md:grid-cols-12">
-          <div className="md:col-span-5">
-            <img
-              src="https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=900&q=80"
-              alt="Tentang RasaNusa"
-              className="h-80 w-full rounded-2xl object-cover shadow-md"
-            />
-          </div>
-          <div className="md:col-span-7">
-            <h2 className="font-serif text-4xl font-bold text-nusa-ink">
-              Tentang Kami
-            </h2>
-            <p className="mt-4 text-sm leading-relaxed text-neutral-700 sm:text-base">
-              <strong className="text-nusa-ink">RasaNusa</strong> adalah platform
-              kuliner Nusantara yang menggabungkan katalog resep tradisional
-              dengan kecerdasan buatan (LLM) untuk membantu pengguna meracik ide
-              masakan baru langsung dari bahan yang tersedia di dapur. Selain
-              menjelajahi koleksi resep daerah, pengunjung juga dapat membaca
-              artikel kuliner serta mengunggah resep sendiri.
-            </p>
-            <a
-              href="#artikel"
-              className="mt-6 inline-flex items-center gap-2 rounded-lg bg-nusa-gold px-5 py-2.5 text-sm font-semibold text-nusa-green-dark transition hover:brightness-105"
-            >
-              Selengkapnya →
-            </a>
-          </div>
-        </div>
-      </section>
+      <AboutSection />
 
-      {/* Artikel (sesuai mockup) */}
+      {/* Artikel */}
       <ArticleSection
         articles={ARTICLES}
         onSelectArticle={(art) => alert(`${art.title}\n\n${art.excerpt}`)}
@@ -243,7 +294,7 @@ export default function App() {
 
       {/* Footer */}
       <footer className="bg-nusa-green py-12 text-white">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-6 md:grid-cols-4">
+        <div className={`${CONTAINER_X} grid grid-cols-1 gap-8 md:grid-cols-4`}>
           <div className="md:col-span-1">
             <span className="font-serif text-4xl font-bold text-nusa-gold">
               RasaNusa
@@ -254,23 +305,47 @@ export default function App() {
             </p>
           </div>
 
-          <div className="text-xs space-y-2">
+          <div className="space-y-2 text-xs">
             <p className="font-semibold text-nusa-gold">Jelajah</p>
-            <p><a href="#beranda" className="hover:underline">Beranda</a></p>
-            <p><a href="#resep-baru" className="hover:underline">Resep Baru</a></p>
-            <p><a href="#tentang" className="hover:underline">Tentang RasaNusa</a></p>
+            <p>
+              <a href="#beranda" className="hover:underline">
+                Beranda
+              </a>
+            </p>
+            <p>
+              <a href="#resep-baru" className="hover:underline">
+                Resep Baru
+              </a>
+            </p>
+            <p>
+              <a href="#tentang" className="hover:underline">
+                Tentang RasaNusa
+              </a>
+            </p>
           </div>
 
-          <div className="text-xs space-y-2">
+          <div className="space-y-2 text-xs">
             <p className="font-semibold text-nusa-gold">Fitur dan Komunitas</p>
-            <p><a href="#beranda" className="hover:underline">Racik Bahan (AI)</a></p>
-            <p><a href="#resep-baru" className="hover:underline">Upload Resep</a></p>
-            <p><a href="#artikel" className="hover:underline">Blog Kuliner</a></p>
+            <p>
+              <a href="#beranda" className="hover:underline">
+                Racik Bahan (AI)
+              </a>
+            </p>
+            <p>
+              <a href="#resep-baru" className="hover:underline">
+                Upload Resep
+              </a>
+            </p>
+            <p>
+              <a href="#artikel" className="hover:underline">
+                Blog Kuliner
+              </a>
+            </p>
           </div>
 
-          <div className="text-xs space-y-2">
+          <div className="space-y-2 text-xs">
             <p className="font-semibold text-nusa-gold">Informasi</p>
-            <p>Kebijakan Privasi & Ketentuan</p>
+            <p>Kebijakan Privasi &amp; Ketentuan</p>
             <p className="font-mono text-[11px] text-white/85">
               Email: yusridajeliantisihite@gmail.com
             </p>

@@ -1,7 +1,7 @@
 export default function Navbar({ searchQuery, onSearchChange, onOpenLogin }) {
   return (
     <header className="sticky top-0 z-40 bg-nusa-green/95 backdrop-blur border-b border-white/10">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-3">
+      <div className="flex w-full items-center justify-between gap-4 px-5 py-3">
         <a href="#beranda" className="flex items-baseline gap-1.5 text-white">
           <span className="font-serif text-3xl font-bold tracking-tight text-nusa-gold">
             RasaNusa

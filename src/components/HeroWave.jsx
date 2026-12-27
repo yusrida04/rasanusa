@@ -59,16 +59,26 @@ export default function HeroWave() {
     let pos = 0;
 
     const tick = (now) => {
-      if (last !== undefined) {
-        pos = (pos + ((now - last) / 1000) * SPEED) % size.unit;
-        textPathRef.current?.setAttribute("startOffset", -pos);
-      }
-      last = now;
       frame = requestAnimationFrame(tick);
+      if (last === undefined) last = now;
+      if (now - last < 32) return; // cukup sekitar 30 fps
+      pos = (pos + (Math.min(now - last, 100) / 1000) * SPEED) % size.unit;
+      textPathRef.current?.setAttribute("startOffset", -pos);
+      last = now;
     };
 
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    // jalan hanya saat gelombang terlihat di layar
+    const observer = new IntersectionObserver(([entry]) => {
+      cancelAnimationFrame(frame);
+      last = undefined;
+      if (entry.isIntersecting) frame = requestAnimationFrame(tick);
+    });
+    observer.observe(pathRef.current.ownerSVGElement);
+
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, [size.unit]);
 
   return (
@@ -79,11 +89,9 @@ export default function HeroWave() {
         role="img"
         aria-label="Resep populer"
       >
-        <path
-          d={`${EDGE} L1728,250 L0,250 Z`}
-          fill="#ffffff"
-          style={{ filter: "drop-shadow(0 -3px 5px rgba(0,0,0,0.3))" }}
-        />
+        {/* bayangan tipis tanpa filter */}
+        <path d={EDGE} fill="none" stroke="rgba(0,0,0,0.18)" strokeWidth="8" />
+        <path d={`${EDGE} L1728,250 L0,250 Z`} fill="#ffffff" />
         <path ref={pathRef} id="populerWave" d={TEXT_PATH} fill="none" />
 
         {/* teks tak terlihat, hanya untuk mengukur */}

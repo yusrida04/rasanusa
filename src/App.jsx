@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
+import { CookingPot, Sparkle } from "phosphor-react";
 import Navbar from "./components/Navbar";
 import HeroWave from "./components/HeroWave";
+import PopularSection from "./components/PopularSection";
+import NewRecipesSection from "./components/NewRecipesSection";
 import CategorySection from "./components/CategorySection";
 import AboutSection from "./components/AboutSection";
 import ArticleSection from "./components/ArticleSection";
@@ -47,6 +50,22 @@ export default function App() {
     });
   }, [searchQuery, activeCategory]);
 
+  const openRecipePreview = (recipe) => {
+    setAiOpen(true);
+    setAiLoading(false);
+    setAiResult({
+      title: recipe.title,
+      region: recipe.region || recipe.category || "Nusantara",
+      duration: "25 menit",
+      servings: "3–4 porsi",
+      ingredients: [recipe.desc, "Bumbu dasar & rempah sesuai selera"],
+      steps: [
+        "Siapkan bahan utama dan bumbu halus.",
+        "Masak hingga matang merata dan koreksi rasa.",
+      ],
+    });
+  };
+
   const handleGenerateRecipe = async (e) => {
     e.preventDefault();
     const cleaned = aiPrompt.trim() || "telur, bawang merah, cabai rawit, kecap";
@@ -73,7 +92,6 @@ export default function App() {
         return;
       }
 
-      // Fallback mock saat belum menyambungkan Laravel
       await new Promise((r) => setTimeout(r, 700));
       setAiResult({
         title: "Tumis Telur Balado Kemangi",
@@ -143,19 +161,24 @@ export default function App() {
             onSubmit={handleGenerateRecipe}
             className="mx-auto mt-7 flex max-w-xl items-center rounded-full bg-white p-1.5 shadow-xl"
           >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center text-nusa-green">
+              <CookingPot size={20} weight="duotone" />
+            </span>
             <input
               type="text"
               value={aiPrompt}
               onChange={(e) => setAiPrompt(e.target.value)}
               placeholder="Racik dengan AI: masukkan bahan atau minta ide menu..."
-              className="w-full bg-transparent px-4 py-2 text-sm text-nusa-ink placeholder:text-neutral-400 focus:outline-none"
+              className="w-full bg-transparent px-2 py-2 text-sm text-nusa-ink placeholder:text-neutral-400 focus:outline-none"
             />
             <button
               type="submit"
-              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-nusa-green text-nusa-gold transition hover:bg-nusa-green-dark"
+              disabled={aiLoading}
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-nusa-green text-nusa-gold transition hover:bg-nusa-green-dark disabled:opacity-60"
               title="Generate dengan AI"
+              aria-label="Generate dengan AI"
             >
-              ✦
+              <Sparkle size={18} weight="fill" />
             </button>
           </form>
         </div>
@@ -165,116 +188,22 @@ export default function App() {
       </section>
 
       {/* Resep Populer */}
-      <section className="bg-white pb-24 pt-[clamp(40px,7vw,140px)]">
-        <div
-          className={`${CONTAINER_X} grid grid-cols-1 items-center gap-6 md:grid-cols-[414fr_622fr_414fr] md:gap-[3.9%]`}
-        >
-          {POPULAR_RECIPES.map((item) => {
-            const big = item.featured;
-            return (
-              <div
-                key={item.id}
-                className="overflow-hidden rounded-[10px] bg-[#fdf9ef] text-center text-black shadow-[0_3px_8px_rgba(0,0,0,0.25)]"
-              >
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  className={`block w-full rounded-[10px] object-cover ${
-                    big ? "aspect-[622/538]" : "aspect-[414/319]"
-                  }`}
-                />
-                <div className={big ? "px-5 pb-3 pt-4" : "p-3"}>
-                  <h3
-                    className={`font-serif font-bold leading-tight ${
-                      big
-                        ? "text-[clamp(28px,2.8vw,48px)]"
-                        : "text-[clamp(20px,1.75vw,30px)]"
-                    }`}
-                  >
-                    {item.title}
-                  </h3>
-                  <p
-                    className={`line-clamp-2 font-serif leading-snug ${
-                      big
-                        ? "text-[clamp(14px,1.35vw,23px)]"
-                        : "text-[clamp(12px,0.82vw,14px)]"
-                    }`}
-                  >
-                    {item.desc}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      <PopularSection
+        recipes={POPULAR_RECIPES}
+        onSelectRecipe={openRecipePreview}
+      />
 
       {/* Resep Baru */}
-      <section id="resep-baru" className="bg-nusa-green py-16 text-white">
-        <div className={CONTAINER_X}>
-          <div className="mb-8 flex items-center justify-center gap-4">
-            <span className="hidden h-0.5 w-28 rounded bg-nusa-gold sm:block" />
-            <h2 className="font-serif text-4xl font-bold text-nusa-gold">
-              Resep Baru
-            </h2>
-            <span className="hidden h-0.5 w-28 rounded bg-nusa-gold sm:block" />
-          </div>
-
-          {(activeCategory || searchQuery.trim()) && (
-            <div className="mb-6 flex flex-wrap items-center justify-center gap-3 text-xs">
-              {activeCategory && (
-                <span className="rounded-full bg-nusa-gold px-3 py-1 font-semibold text-nusa-green-dark">
-                  Kategori: {activeCategory}
-                </span>
-              )}
-              {searchQuery.trim() && (
-                <span className="rounded-full bg-white/15 px-3 py-1 text-white">
-                  Pencarian: &ldquo;{searchQuery.trim()}&rdquo;
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveCategory(null);
-                  setSearchQuery("");
-                }}
-                className="cursor-pointer rounded-full border border-white/40 px-3 py-1 text-white transition hover:bg-white/10"
-              >
-                Reset filter
-              </button>
-            </div>
-          )}
-
-          {filteredNewRecipes.length === 0 ? (
-            <p className="py-10 text-center text-sm text-white/85">
-              Tidak ada resep yang cocok dengan filter saat ini.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredNewRecipes.map((recipe) => (
-                <div
-                  key={recipe.id}
-                  className="overflow-hidden rounded-xl bg-white text-nusa-ink shadow-md"
-                >
-                  <img
-                    src={recipe.image}
-                    alt={recipe.title}
-                    className="h-52 w-full object-cover"
-                  />
-                  <div className="p-4 text-center">
-                    <h3 className="font-serif text-xl font-bold">
-                      {recipe.title}
-                    </h3>
-                    <p className="mt-1 line-clamp-2 text-xs text-neutral-600">
-                      {recipe.desc}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
+      <NewRecipesSection
+        recipes={filteredNewRecipes}
+        activeCategory={activeCategory}
+        searchQuery={searchQuery}
+        onResetFilters={() => {
+          setActiveCategory(null);
+          setSearchQuery("");
+        }}
+        onSelectRecipe={openRecipePreview}
+      />
 
       {/* Kategori Resep */}
       <CategorySection
